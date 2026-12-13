@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cờ Vua Giao Lưu Thuần Việt</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg-main: #121820; --bg-panel: #1b2430; --bg-card: #243040;
+    --text-main: #f4f7fb; --text-muted: #a6b4c6; --accent-gold: #f5b942;
+    --accent-green: #2ecc71; --border-soft: rgba(255,255,255,0.12);
+    --light-sq: #f0d9b5; --dark-sq: #b58863; --board-border: #5c3a21;
+  }
+  body { font-family: "Segoe UI", Arial, sans-serif; background: var(--bg-main); color: var(--text-main); padding: 12px; }
+  .app-shell { max-width: 1120px; margin: 0 auto; }
+  .topbar, .panel, .board-column { background: var(--bg-panel); border: 1px solid var(--border-soft); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+  .brand-title { font-size: 1.15rem; font-weight: 700; color: var(--accent-gold); }
+  .stats-bar, .nav-tabs, .board-actions, .side-choice { display: flex; flex-wrap: wrap; gap: 8px; }
+  .stat-pill { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: 999px; padding: 5px 11px; font-size: 0.86rem; font-weight: 600; }
+  .btn, .tab-btn { background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 12px; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+  .btn-gold, .tab-btn.active { background: var(--accent-gold); color: #161616; border-color: var(--accent-gold); }
+  .btn-danger { background: rgba(231,76,60,0.22); color: #ff9f95; }
+  .play-layout { display: grid; grid-template-columns: 416px 1fr; gap: 14px; align-items: start; }
+  @media (max-width: 820px) { .play-layout { grid-template-columns: 1fr; } }
+  .board-column { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .board-frame { position: relative; width: 416px; height: 416px; max-width: 100%; border: 8px solid var(--board-border); border-radius: 6px; overflow: hidden; }
+  .chessboard { display: grid; grid-template-columns: repeat(8, 50px); grid-template-rows: repeat(8, 50px); width: 400px; height: 400px; }
+  .sq { width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
+  .sq.light { background: var(--light-sq); }
+  .sq.dark { background: var(--dark-sq); }
+  .sq.selected { outline: 3px solid #27ae60; outline-offset: -3px; }
+  .sq.last-move { box-shadow: inset 0 0 0 999px rgba(241,196,15,0.34); }
+  .sq.in-check { box-shadow: inset 0 0 0 999px rgba(231,76,60,0.55); }
+  .move-dot { width: 14px; height: 14px; border-radius: 50%; background: rgba(39,174,96,0.75); }
+  .piece-svg { width: 82%; height: 82%; pointer-events: none; }
+  .arrow-overlay { position: absolute; inset: 0; width: 400px; height: 400px; pointer-events: none; }
+  .view-section { display: none; }
+  .view-section.active { display: block; }
+  .panel-title { font-weight: 700; color: var(--accent-gold); margin-bottom: 8px; }
+  .dialogue-box { background: var(--bg-card); border-left: 4px solid var(--accent-gold); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+  .bot-grid, .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+  .bot-card, .shop-card, .lesson-card, .rank-row { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: 8px; padding: 9px; margin-bottom: 8px; }
+  .bot-card.selected { border-color: var(--accent-gold); }
+  .move-log { max-height: 120px; overflow-y: auto; background: var(--bg-card); border-radius: 8px; padding: 8px; font-size: 0.85rem; color: var(--text-muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 8px; border-bottom: 1px solid var(--border-soft); text-align: left; }
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; padding: 14px; z-index: 99; }
+  .modal-backdrop.open { display: flex; }
+  .modal-box { background: var(--bg-panel); border: 1px solid var(--border-soft); border-radius: 12px; max-width: 400px; width: 100%; padding: 16px; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div>
+      <div class="brand-title">Cờ Vua Giao Lưu Thuần Việt</div>
+      <div id="turn-status" style="font-size:0.84rem;color:var(--text-muted);">Lượt của bạn</div>
+    </div>
+    <div class="stats-bar">
+      <div class="stat-pill" id="stat-rank">Bậc: Tập Sự I</div>
+      <div class="stat-pill" id="stat-stars">⭐ 0 Sao</div>
+      <div class="stat-pill" id="stat-shield">🛡️ 100 Bảo Hộ</div>
+      <div class="stat-pill" id="stat-gold">🪙 120 Xu</div>
+      <button class="btn" id="btn-sound" type="button">🔊 Âm gỗ: Bật</button>
+    </div>
+  </header>
+
+  <nav class="nav-tabs">
+    <button class="tab-btn active" data-tab="play" type="button">♟️ Đấu Bot</button>
+    <button class="tab-btn" data-tab="opening" type="button">📘 Học Khai Cuộc</button>
+    <button class="tab-btn" data-tab="shop" type="button">🛒 Cửa Hàng Bàn Cờ</button>
+    <button class="tab-btn" data-tab="rank" type="button">🏆 Bảng Xếp Hạng</button>
+  </nav>
+
+  <section class="view-section active" id="view-play">
+    <div class="play-layout">
+      <div class="board-column">
+        <div class="board-frame">
+          <div class="chessboard" id="chessboard"></div>
+          <svg class="arrow-overlay" id="arrow-overlay" viewBox="0 0 400 400"></svg>
+        </div>
+        <div class="board-actions">
+          <button class="btn btn-gold" id="btn-new" type="button">Ván mới</button>
+          <button class="btn" id="btn-flip" type="button">Xoay bàn</button>
+          <button class="btn btn-danger" id="btn-resign" type="button">🏳️ Xin thua</button>
+        </div>
+      </div>
+      <div>
+        <div class="panel">
+          <div class="panel-title">💬 Lời thoại nhân vật</div>
+          <div class="dialogue-box" id="dialogue-box">Chào bạn! Chọn Bot và phe rồi bắt đầu nhé.</div>
+          <div class="panel-title">🤖 Bot & Phe</div>
+          <div class="side-choice">
+            <button class="btn btn-gold" id="btn-w" type="button">⚪ Trắng</button>
+            <button class="btn" id="btn-b" type="button">⚫ Đen</button>
+          </div>
+          <div class="bot-grid" id="bot-grid"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">📜 Nước đi</div>
+          <div class="move-log" id="move-log">Chưa có nước đi.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view-section" id="view-opening">
+    <div class="play-layout">
+      <div class="board-column">
+        <div class="board-frame">
+          <div class="chessboard" id="lesson-board"></div>
+          <svg class="arrow-overlay" id="lesson-arrow" viewBox="0 0 400 400"></svg>
+        </div>
+        <div class="board-actions">
+          <button class="btn btn-gold" id="btn-lesson-reset" type="button">Làm lại bài</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">🧭 Khai cuộc từng bước</div>
+        <div class="dialogue-box" id="lesson-guide">Đẩy Tốt e2 lên e4.</div>
+        <div id="lesson-msg" style="margin-bottom:10px;font-size:0.88rem;color:var(--accent-green);"></div>
+        <div id="lesson-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view-section" id="view-shop">
+    <div class="panel">
+      <div class="panel-title">🛒 Cửa Hàng Bàn Cờ</div>
+      <div class="shop-grid" id="shop-grid"></div>
+    </div>
+  </section>
+
+  <section class="view-section" id="view-rank">
+    <div class="panel">
+      <div class="panel-title">🏆 Bảng Xếp Hạng Theo Sao (Không dùng Elo)</div>
+      <table>
+        <thead><tr><th>#</th><th>Kỳ thủ</th><th>Bậc</th><th>Sao</th></tr></thead>
+        <tbody id="rank-body"></tbody>
+      </table>
+      <div style="margin-top:12px;" id="rank-rules"></div>
+    </div>
+  </section>
+</div>
+
+<div class="modal-backdrop" id="modal">
+  <div class="modal-box">
+    <div class="panel-title" id="modal-title">Xác nhận</div>
+    <div id="modal-body" style="margin-bottom:14px;white-space:pre-line;"></div>
+    <div id="modal-actions" style="display:flex;justify-content:flex-end;gap:8px;"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var FILES = ["a","b","c","d","e","f","g","h"];
+  var RANKS = [
+    { name: "Tập Sự I", minStars: 0, protectedTier: true },
+    { name: "Tập Sự II", minStars: 2, protectedTier: true },
+    { name: "Chiến Binh I", minStars: 4, protectedTier: false },
+    { name: "Chiến Binh II", minStars: 7, protectedTier: false },
+    { name: "Cao Thủ I", minStars: 11, protectedTier: false },
+    { name: "Đại Kiện Tướng", minStars: 18, protectedTier: false }
+  ];
+  var BOTS = [
+    { id: "ti", name: "Tí Tập Chơi", rank: "Tập Sự II", stars: 2, line: "Chào bạn, mình mới tập đi cờ nè!" },
+    { id: "mrbeast", name: "MrBeast", rank: "Chiến Binh II", stars: 6, line: "Ai thắng ván này sẽ rất ngầu!" },
+    { id: "mixi", name: "Độ Mixi", rank: "Cao Thủ I", stars: 12, line: "Anh em đánh nhẹ nhàng vui vẻ nhé." },
+    { id: "sontung", name: "Sơn Tùng M-TP", rank: "Cao Thủ I", stars: 15, line: "Bắt đầu ván cờ trên 64 ô thôi." },
+    { id: "magnus", name: "Magnus Carlsen", rank: "Đại Kiện Tướng", stars: 30, line: "Sẵn sàng cho ván cờ tập trung chưa?" }
+  ];
+  var THEMES = [
+    { id: "oak", name: "Gỗ Sồi", price: 0, light: "#f0d9b5", dark: "#b58863", border: "#5c3a21" },
+    { id: "bamboo", name: "Tre Làng Việt", price: 80, light: "#efe6c8", dark: "#7c9a5e", border: "#465e32" },
+    { id: "red", name: "Sơn Mài Đỏ", price: 140, light: "#f6dfba", dark: "#9e2a2b", border: "#4a1213" }
+  ];
+  var LESSONS = [
+    {
+      id: "ital", title: "Khai cuộc Ý", gold: 35, shield: 25,
+      steps: [
+        { from: "e2", to: "e4", replyFrom: "e7", replyTo: "e5", text: "Đưa Tốt e2 lên e4 chiếm trung tâm." },
+        { from: "g1", to: "f3", replyFrom: "b8", replyTo: "c6", text: "Đưa Mã g1 lên f3 tấn công Tốt e5." },
+        { from: "f1", to: "c4", replyFrom: null, replyTo: null, text: "Đưa Tượng f1 lên c4 nhắm điểm yếu f7." }
+      ]
+    }
+  ];
+
+  var st = { stars: 0, shield: 100, gold: 120, owned: ["oak"], equipped: "oak", sound: true, doneLessons: [] };
+  var previewTheme = null;
+  var audioCtx = null;
+
+  function playWood(type){
+    if (!st.sound) return;
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var osc = audioCtx.createOscillator();
+    var g = audioCtx.createGain();
+    osc.type = type === "win" ? "sine" : "triangle";
+    osc.frequency.setValueAtTime(type === "capture" ? 290 : (type === "win" ? 520 : 210), audioCtx.currentTime);
+    g.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.13);
+  }
+
+  function getRank(stars){
+    var cur = RANKS[0];
+    for (var i = 0; i < RANKS.length; i++) if (stars >= RANKS[i].minStars) cur = RANKS[i];
+    return cur;
+  }
+
+  function sqToRC(sq){ return { r: 8 - parseInt(sq[1],10), c: FILES.indexOf(sq[0]) }; }
+  function rcToSq(r,c){ return (r<0||r>7||c<0||c>7) ? null : FILES[c] + (8-r); }
+
+  function initBoard(){
+    var b = Array.from({length:8}, function(){ return Array(8).fill(null); });
+    var back = ["r","n","b","q","k","b","n","r"];
+    for (var c = 0; c < 8; c++){
+      b[0][c] = { t: back[c], c: "b" }; b[1][c] = { t: "p", c: "b" };
+      b[6][c] = { t: "p", c: "w" }; b[7][c] = { t: back[c], c: "w" };
+    }
+    return b;
+  }
+
+  function cloneB(b){ return b.map(function(row){ return row.map(function(x){ return x ? {t:x.t,c:x.c} : null; }); }); }
+
+  function genPseudo(b, color){
+    var moves = [];
+    for (var r=0;r<8;r++) for (var c=0;c<8;c++){
+      var p = b[r][c]; if (!p || p.c !== color) continue;
+      var from = rcToSq(r,c);
+      if (p.t === "p"){
+        var dir = color==="w"?-1:1, sr = color==="w"?6:1;
+        if (b[r+dir] && !b[r+dir][c]){
+          moves.push({from:from, to:rcToSq(r+dir,c)});
+          if (r===sr && !b[r+dir*2][c]) moves.push({from:from, to:rcToSq(r+dir*2,c)});
+        }
+        [-1,1].forEach(function(dc){
+          var nr=r+dir, nc=c+dc;
+          if (nr>=0&&nr<8&&nc>=0&&nc<8 && b[nr][nc] && b[nr][nc].c!==color) moves.push({from:from, to:rcToSq(nr,nc), cap:true});
+        });
+      } else if (p.t === "n"){
+        [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(function(d){
+          var nr=r+d[0], nc=c+d[1];
+          if (nr>=0&&nr<8&&nc>=0&&nc<8 && (!b[nr][nc] || b[nr][nc].c!==color)) moves.push({from:from, to:rcToSq(nr,nc), cap:!!b[nr][nc]});
+        });
+      } else {
+        var dirs = [];
+        if (p.t==="b"||p.t==="q") dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+        if (p.t==="r"||p.t==="q") dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+        if (p.t==="k"){
+          for (var dr=-1;dr<=1;dr++) for (var dc=-1;dc<=1;dc++){
+            if (!dr&&!dc) continue;
+            var kr=r+dr, kc=c+dc;
+            if (kr>=0&&kr<8&&kc>=0&&kc<8 && (!b[kr][kc] || b[kr][kc].c!==color)) moves.push({from:from, to:rcToSq(kr,kc), cap:!!b[kr][kc]});
+          }
+        }
+        dirs.forEach(function(d){
+          var sr=r+d[0], sc=c+d[1];
+          while(sr>=0&&sr<8&&sc>=0&&sc<8){
+            if (!b
